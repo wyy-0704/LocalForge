@@ -1,0 +1,8 @@
+node_modules/
+dist/
+data/
+# 首次 OCR 时下载的离线语言模型
+data/models/
+*.log
+.env
+.DS_Store

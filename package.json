@@ -1,0 +1,17 @@
+{
+  "name": "localforge",
+  "private": true,
+  "version": "0.1.0",
+  "description": "LocalForge 本地全能媒体与文档工作台",
+  "workspaces": ["client", "server"],
+  "engines": { "node": ">=20.15" },
+  "scripts": {
+    "postinstall": "node scripts/verify-ffmpeg.cjs",
+    "start": "node server/dist/index.js",
+    "dev": "concurrently --kill-others --names api,web --prefix-colors blue,green \"npm run dev -w @localforge/server\" \"npm run dev -w @localforge/client\"",
+    "build": "npm run build --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test -w @localforge/server"
+  },
+  "devDependencies": { "concurrently": "^8.2.2" }
+}

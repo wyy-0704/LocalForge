@@ -1,0 +1,135 @@
+.ms {
+  --media-surface: #f2f1f7;
+  --media-line: #d8d5e5;
+  --media-ink: #5e577f;
+  --media-error: #a44235;
+}
+:root[data-theme="dark"] .ms {
+  --media-surface: #30303a;
+  --media-line: #514c63;
+  --media-ink: #cbc2e9;
+  --media-error: #f4a59a;
+}
+.ms-heading, .ms-history-head, .ms-task-meta, .ms-task-actions, .ms-source-details,
+.ms-env, .ms-link, .ms-pick, .ms-submit, .ms-notice, .ms-history h2 {
+  display: flex;
+  align-items: center;
+}
+.ms-heading, .ms-history-head, .ms-source-details { justify-content: space-between; gap: 12px; }
+.ms-heading { flex-wrap: wrap; }
+.ms-env { gap: 7px; color: var(--muted); font-size: 12px; }
+.ms-env i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ms-env-ready i { background: #42956e; }
+.ms-editor { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); }
+.ms-source {
+  min-width: 0; display: flex; flex-direction: column; justify-content: center;
+  padding: 22px; background: var(--media-surface); border-right: 1px solid var(--line);
+}
+.ms-source .art-canvas {
+  height: clamp(160px, 17vw, 230px); background-color: transparent;
+  background-image: none; flex: 1 0 auto;
+}
+.ms-source .registration { display: none; }
+.ms-source .art-orbit { width: 245px; height: 245px; opacity: .55; }
+.ms-source .orbit-inner { width: 188px; height: 188px; }
+.ms-source .art-object { transform: scale(.83); }
+.ms-dragging { outline: 2px dashed var(--media-ink); outline-offset: -7px; }
+.ms-picker { text-align: center; padding: 14px 4px 9px; }
+.ms-pick {
+  margin: 0 auto; gap: 8px; justify-content: center; border: 1px solid var(--media-line);
+  border-radius: 8px; padding: 10px 17px; color: var(--media-ink); font-weight: 650;
+  font-size: 14px; background: var(--panel);
+}
+.ms-picker p, .ms-source-details p { margin: 9px 0 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+.ms-preview { min-height: 150px; flex: 1; display: grid; place-content: center; place-items: center; gap: 16px; color: var(--media-ink); }
+.ms-preview video { max-width: 100%; max-height: 250px; border-radius: 6px; background: #141517; }
+.ms-preview audio { max-width: 100%; width: 280px; }
+.ms-preview span { font-size: 13px; text-align: center; }
+.ms-source-details { margin-top: 20px; border-top: 1px solid var(--media-line); padding-top: 14px; }
+.ms-source-details > div, .ms-task-main { min-width: 0; }
+.ms-source-details p { margin-top: 5px; }
+.ms-filename { display: block; overflow-wrap: anywhere; font-size: 14px; font-weight: 650; }
+.ms-icon-button { display: grid; place-items: center; flex: 0 0 32px; height: 32px; border-radius: 6px; border: 1px solid var(--media-line); background: transparent; }
+.ms-controls { min-width: 0; padding: clamp(17px, 2.5vw, 36px); display: flex; flex-direction: column; gap: 22px; }
+.ms-fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+.ms-fieldset legend, .ms-history h2 { font-size: 16px; font-weight: 670; line-height: 1.4; }
+.ms-fieldset legend { padding: 0; margin: 0 0 12px; }
+.ms-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; background: var(--faint); padding: 4px; border-radius: 9px; }
+.ms-choice { min-width: 0; position: relative; cursor: pointer; }
+.ms-choice input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.ms-choice > span { border: 1px solid transparent; }
+.ms-modes .ms-choice > span {
+  display: flex; height: 100%; align-items: center; justify-content: center; flex-wrap: wrap;
+  gap: 5px; padding: 8px 3px; color: var(--secondary); font-size: 13px; font-weight: 600;
+  border-radius: 6px;
+}
+.ms-modes input:checked + span { border-color: var(--line); background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
+.ms-choice input:focus-visible + span, .ms-numbers input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ms-options { display: grid; gap: 6px; }
+.ms-option > span {
+  display: grid; grid-template-columns: minmax(4.2em, auto) minmax(0, 1fr) 16px; align-items: center; gap: 8px;
+  border: 1px solid var(--line); padding: 9px 12px; border-radius: 8px; font-size: 13px;
+}
+.ms-option b { font-weight: 620; }
+.ms-option small { color: var(--muted); font-size: 12px; }
+.ms-option i { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; }
+.ms-option i svg { visibility: hidden; }
+.ms-option input:checked + span { background: var(--media-surface); color: var(--media-ink); border-color: var(--media-line); }
+.ms-option input:checked + span i { color: var(--panel); background: var(--media-ink); border-color: var(--media-ink); }
+.ms-option input:checked + span i svg { visibility: visible; }
+.ms-numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ms-numbers label { font-size: 12px; color: var(--secondary); }
+.ms-numbers input { display: block; width: 100%; margin-top: 4px; padding: 8px; font: inherit; font-size: 14px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.ms-submit { justify-content: center; gap: 8px; margin-top: auto; width: 100%; min-height: 40px; border: 0; border-radius: 8px; color: var(--panel); background: var(--accent); font-size: 14px; font-weight: 650; }
+.ms button:disabled, .ms-choice:has(input:disabled) { opacity: .62; cursor: default; }
+.ms-submit:not(:disabled):hover, .ms-pick:hover { filter: brightness(.94); }
+.ms-form-error, .ms-notice { font-size: 13px; line-height: 1.65; }
+.ms-form-error { margin: -5px 0; }
+.ms-error-text { color: var(--media-error); }
+.ms-notice { gap: 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); padding: 10px 14px; margin-bottom: 14px; }
+.ms-notice > svg { flex-shrink: 0; color: var(--media-error); }
+.ms-notice button { margin-left: auto; }
+.ms-link { gap: 5px; border: 0; background: transparent; color: var(--accent); font-size: 13px; padding: 3px 0; text-decoration: none; white-space: nowrap; }
+.ms-link:not(:disabled):hover { text-decoration: underline; }
+.ms-history { margin-top: 22px; }
+.ms-history-head { padding: 17px 22px; }
+.ms-history h2 { gap: 8px; margin: 0; }
+.ms-history h2 svg { color: var(--muted); }
+.ms-history ul { padding: 0; margin: 0; list-style: none; }
+.ms-history-message { padding: 18px 22px; margin: 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.ms-history-message.ms-error-text { color: var(--media-error); }
+.ms-task { display: grid; grid-template-columns: 35px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 15px 22px; border-top: 1px solid var(--line); }
+.ms-task-icon { width: 35px; height: 35px; border-radius: 9px; background: var(--media-surface); color: var(--media-ink); display: grid; place-items: center; }
+.ms-task-meta { gap: 3px 14px; flex-wrap: wrap; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.ms-task-main small { display: block; margin-top: 6px; font-size: 12px; overflow-wrap: anywhere; }
+.ms-task progress { display: block; width: 100%; max-width: 460px; height: 5px; margin: 10px 0 2px; accent-color: var(--accent); }
+.ms-task-actions { gap: 8px 14px; flex-wrap: wrap; justify-content: flex-end; font-size: 12px; }
+.ms-status { color: var(--muted); }
+.ms-status-success { color: var(--accent); }
+.ms-status-running, .ms-status-queued { color: var(--media-ink); }
+.ms-status-failed { color: var(--media-error); }
+@media (max-width: 1000px) {
+  .ms-editor { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); }
+  .ms-source { padding: 14px; }
+}
+@media (max-width: 800px) {
+  .ms-editor { grid-template-columns: minmax(0, 1fr); }
+  .ms-source { border-right: 0; border-bottom: 1px solid var(--line); }
+  .ms-source .art-canvas { height: 134px; }
+  .ms-source .art-object { transform: scale(.6); }
+  .ms-picker { padding-top: 4px; }
+  .ms-source .art-orbit { width: 178px; height: 178px; }
+  .ms-source .orbit-inner { width: 136px; height: 136px; }
+  .ms-preview video { max-height: 180px; }
+}
+@media (max-width: 520px) {
+  .ms-task { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .ms-task-icon { display: none; }
+  .ms-task-actions { justify-content: flex-start; }
+  .ms-history-head, .ms-task, .ms-history-message { padding: 14px; }
+  .ms-controls { padding: 14px; gap: 16px; }
+  .ms-modes .ms-choice > span { font-size: 12px; }
+  .ms-option > span { gap: 4px; padding: 9px 7px; }
+  .ms-env { font-size: 11px; }
+  .ms-heading { gap: 5px 12px; }
+}
