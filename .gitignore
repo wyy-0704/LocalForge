@@ -1,5 +1,6 @@
 node_modules/
 dist/
+release/
 data/
 # 首次 OCR 时下载的离线语言模型
 data/models/

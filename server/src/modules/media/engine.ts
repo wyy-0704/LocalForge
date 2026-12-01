@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
+import { unpackedPath } from '../../runtime-path.js';
 import type Ffmpeg from 'fluent-ffmpeg';
 import type { MediaOptions } from './options.js';
 
@@ -20,7 +21,7 @@ function loadEngine() {
   try {
     const binary: unknown = process.env.FFMPEG_BIN || require('ffmpeg-static');
     const fluent = require('fluent-ffmpeg') as typeof Ffmpeg;
-    if (typeof binary === 'string' && typeof fluent === 'function') return { binary, fluent };
+    if (typeof binary === 'string' && typeof fluent === 'function') return { binary: unpackedPath(binary), fluent };
   } catch {
     // Both packages are optional at server startup.
   }

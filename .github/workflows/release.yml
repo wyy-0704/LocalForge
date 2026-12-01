@@ -1,0 +1,47 @@
+name: Release Windows desktop
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          architecture: x64
+          cache: npm
+      - name: Match the tag to the desktop version
+        run: node -e "const v = require('./package.json').version; if (process.env.GITHUB_REF_NAME !== 'v' + v) throw Error('Expected tag v' + v)"
+      - run: npm ci
+      - run: npm test
+        env:
+          # FFmpeg and PDFium integration tests also start native workers.
+          VITEST_MIN_FORKS: '1'
+          VITEST_MAX_FORKS: '1'
+      - run: npm run build
+      - name: Build and upload the x64 installer and update files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx --no-install electron-builder --config desktop/electron-builder.cjs --win --x64 --publish always
+      - name: Smoke test the packaged Windows workbench
+        run: node desktop/test/packaged-smoke.cjs release/win-unpacked/LocalForge.exe
+      - name: Make the complete release available to installed desktops
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $assets = gh release view $tag --json assets --jq '.assets[].name'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $installer = "LocalForge-Setup-$($tag.Substring(1)).exe"
+          foreach ($file in @($installer, "$installer.blockmap", 'latest.yml')) {
+            if ($file -notin $assets) { throw "Missing release asset: $file" }
+          }
+          gh release edit $tag --draft=false

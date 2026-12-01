@@ -1,10 +1,11 @@
-import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Services } from '../../context.js';
+import { taskManager, type Services } from '../../context.js';
 import type { PdfDocumentTask, TaskRecord } from '../../contracts.js';
 import { hasOutput } from '../history/files.js';
 import { getRecord, HistoryError } from '../history/records.js';
 import type { DocumentOptions } from './document.js';
+import { cleanDocumentFile, recoverPdfDocuments } from './document-recovery.js';
 
 type Listener = (state: PdfDocumentTask) => void;
 type Job = {
@@ -37,14 +38,6 @@ function snapshot(task: TaskRecord): PdfDocumentTask {
   };
 }
 
-async function cleanFile(path: string) {
-  try {
-    await rm(path, { force: true, maxRetries: 3, retryDelay: 60 });
-  } catch (error) {
-    console.error('清理 PDF 转文档临时文件失败', error);
-  }
-}
-
 export class DocumentTasks {
   private readonly active = new Map<string, Job>();
   private busy = false;
@@ -52,29 +45,8 @@ export class DocumentTasks {
 
   constructor(private readonly services: Services) {}
 
-  async initialize() {
-    const { db, storage } = this.services;
-    for (const name of await readdir(storage.uploads)) {
-      if (/^pdf-document-[a-f0-9-]{36}$/.test(name)) await cleanFile(join(storage.uploads, name));
-    }
-    // Collect first: updating a status changes the pagination of that query.
-    const interrupted: TaskRecord[] = [];
-    for (const status of ['queued', 'running'] as const) {
-      for (let offset = 0; ; offset += 100) {
-        const batch = db.listTasks({ module: 'pdf', status, offset, limit: 100 });
-        interrupted.push(...batch.filter(task => task.params.operation === 'document'));
-        if (batch.length < 100) break;
-      }
-    }
-    for (const task of interrupted) {
-      const format = task.params.format;
-      if (/^[a-f0-9-]{36}$/.test(task.id) && (format === 'txt' || format === 'docx')) {
-        await cleanFile(join(storage.outputs, task.id + '.' + format));
-      }
-      db.updateTask(task.id, {
-        status: 'failed', params: { ...task.params, message: '服务已重启，上次转换中断。请重新提交文件。' },
-      });
-    }
+  initialize() {
+    return recoverPdfDocuments(this.services);
   }
 
   submit(file: Express.Multer.File, source: string, options: DocumentOptions) {
@@ -170,9 +142,9 @@ export class DocumentTasks {
       if (error instanceof Error) failure = error.message;
     }
 
-    await cleanFile(job.input);
+    await cleanDocumentFile(job.input);
     const status = signal.aborted ? 'cancelled' : outputSize === null ? 'failed' : 'success';
-    if (status !== 'success') await cleanFile(output);
+    if (status !== 'success') await cleanDocumentFile(output);
     const { processedPages, totalPages, extractedPages, ocrPages } = job.state;
     const progress = status === 'success' ? 100 : job.state.progress;
     const durationMs = Math.max(0, Date.now() - started);
@@ -186,7 +158,7 @@ export class DocumentTasks {
       });
       this.publish(job, snapshot(record));
     } catch (error) {
-      await cleanFile(output);
+      await cleanDocumentFile(output);
       console.error('保存 PDF 转文档任务历史失败', error);
       this.publish(job, { ...job.state, status: 'failed', stage: 'failed', durationMs, message: '无法保存转换记录，请检查本地存储。' });
     } finally {
@@ -196,16 +168,6 @@ export class DocumentTasks {
   }
 }
 
-const managers = new WeakMap<Services['db'], Promise<DocumentTasks>>();
-
 export function documentTasks(services: Services) {
-  const existing = managers.get(services.db);
-  if (existing) return existing;
-  const tasks = new DocumentTasks(services);
-  const ready = tasks.initialize().then(() => tasks).catch(error => {
-    managers.delete(services.db);
-    throw error;
-  });
-  managers.set(services.db, ready);
-  return ready;
+  return taskManager(services, DocumentTasks);
 }

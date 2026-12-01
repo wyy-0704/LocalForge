@@ -3,7 +3,10 @@
   "private": true,
   "version": "0.1.0",
   "description": "LocalForge 本地全能媒体与文档工作台",
-  "workspaces": ["client", "server"],
+  "main": "desktop/dist/main.js",
+  "author": "LocalForge contributors",
+  "repository": "github:wyy-0704/LocalForge",
+  "workspaces": ["client", "server", "desktop"],
   "engines": { "node": ">=20.15" },
   "scripts": {
     "postinstall": "node scripts/verify-ffmpeg.cjs",
@@ -11,7 +14,18 @@
     "dev": "concurrently --kill-others --names api,web --prefix-colors blue,green \"npm run dev -w @localforge/server\" \"npm run dev -w @localforge/client\"",
     "build": "npm run build --workspaces",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "npm test -w @localforge/server"
+    "test": "npm test -w @localforge/server && node --import tsx --test desktop/src/update-controller.test.ts",
+    "desktop:dev": "npm run build && node desktop/electron-runtime.cjs && electron .",
+    "desktop:pack": "npm run build && electron-builder --config desktop/electron-builder.cjs --win --dir --publish never",
+    "desktop:dist": "npm run build && electron-builder --config desktop/electron-builder.cjs --win nsis --publish never"
   },
-  "devDependencies": { "concurrently": "^8.2.2" }
+  "dependencies": { "@localforge/desktop": "0.1.0", "@localforge/server": "0.1.0" },
+  "devDependencies": {
+    "@electron/get": "3.1.0",
+    "concurrently": "^8.2.2",
+    "electron": "43.8.13",
+    "electron-builder": "26.0.20",
+    "extract-zip": "2.0.1",
+    "rcedit": "4.0.1"
+  }
 }

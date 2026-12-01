@@ -1,6 +1,6 @@
 import { lstat, mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { extname, join, relative, resolve } from 'node:path';
-import type { Services } from '../../context.js';
+import { taskManager, type Services } from '../../context.js';
 import type { TaskRecord, TaskStatus } from '../../contracts.js';
 import { transcode } from './engine.js';
 import { MediaError, outputExtension, type MediaOptions } from './options.js';
@@ -49,6 +49,7 @@ export class MediaTasks {
   private readonly active = new Map<string, Job>();
   private readonly recent = new Map<string, MediaSnapshot>();
   private busy = false;
+  private stopping = false;
 
   constructor(private readonly services: Services) {
     this.uploads = join(services.storage.uploads, 'media');
@@ -148,6 +149,7 @@ export class MediaTasks {
   }
 
   submit(file: Express.Multer.File, filename: string, options: MediaOptions) {
+    if (this.stopping) throw new MediaError(503, 'SERVER_STOPPING', '服务正在关闭，请稍后重新提交。');
     const task = this.services.db.createTask({ module: 'media', filename, params: options, inputSize: file.size });
     const state = snapshot(task);
     this.active.set(task.id, {
@@ -159,7 +161,7 @@ export class MediaTasks {
   }
 
   private dispatch() {
-    if (this.busy) return;
+    if (this.busy || this.stopping) return;
     const job = Array.from(this.active.values()).find(candidate => !candidate.completion);
     if (!job) return;
     this.busy = true;
@@ -177,6 +179,11 @@ export class MediaTasks {
     job.completion ??= this.execute(job);
     await job.completion;
     return job.state;
+  }
+
+  async stop() {
+    this.stopping = true;
+    await Promise.all(Array.from(this.active.keys(), id => this.cancel(id)));
   }
 
   private async execute(job: Job) {
@@ -224,17 +231,6 @@ export class MediaTasks {
   }
 }
 
-// Each mounted app uses its own database and storage, including concurrent test servers.
-const managers = new WeakMap<Services['db'], Promise<MediaTasks>>();
-
 export function mediaTasks(services: Services): Promise<MediaTasks> {
-  const existing = managers.get(services.db);
-  if (existing) return existing;
-  const tasks = new MediaTasks(services);
-  const ready = tasks.initialize().then(() => tasks).catch(error => {
-    managers.delete(services.db);
-    throw error;
-  });
-  managers.set(services.db, ready);
-  return ready;
+  return taskManager(services, MediaTasks);
 }

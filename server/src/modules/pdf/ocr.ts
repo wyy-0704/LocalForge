@@ -1,8 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { once } from 'node:events';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { MessageChannel, Worker } from 'node:worker_threads';
+import { openEngine } from './engine.js';
 import type { PageBox, TextLine } from './document-layout.js';
 
 type Language = 'eng' | 'chi_sim+eng';
@@ -60,45 +59,19 @@ export const createOcrSession: OcrSessionFactory = async (language, modelDir, si
   onProgress('initializing', 0);
 
   // Tesseract exposes its worker only after initialization and does not reject
-  // a pending recognize() on terminate. Owning its thread tree makes both stages cancellable.
-  const { port1: progress, port2 } = new MessageChannel();
-  const thread = new Worker(new URL('./ocr-worker.mjs', import.meta.url), {
-    workerData: { language, modelDir, progress: port2 }, transferList: [port2], execArgv: [],
-  });
-  const stopped = new AbortController();
-  const lifetime = AbortSignal.any([signal, stopped.signal]);
-  thread.on('error', error => stopped.abort(error));
-  thread.once('exit', () => stopped.abort(new Error('离线识别引擎已退出。')));
-  progress.on('message', (fraction: number) => { if (!lifetime.aborted) onProgress('recognizing', fraction); });
-  let closing: Promise<number> | undefined;
-  const close = async () => {
-    progress.close();
-    closing ??= thread.terminate();
-    await closing;
-  };
-  // There is exactly one outstanding request per page. Only acknowledgements
-  // arrive on the main port, so progress can never resolve another page's result.
-  async function reply<T>() {
-    try {
-      const [value] = await once(thread, 'message', { signal: lifetime });
-      return value as T;
-    } catch (error) {
-      lifetime.throwIfAborted();
-      throw error;
-    }
-  }
+  // a pending recognize() on terminate. Owning its engine makes both stages cancellable.
+  const engine = openEngine(new URL('./ocr-worker.mjs', import.meta.url), { language, modelDir }, signal,
+    fraction => { if (!signal.aborted) onProgress('recognizing', fraction); });
   try {
-    await reply();
+    await engine.ready;
     return {
       async recognize(png, page) {
-        lifetime.throwIfAborted();
-        thread.postMessage({ png, width: page.width, height: page.height });
-        return reply<Recognition>();
+        return engine.request<Recognition>({ png, width: page.width, height: page.height });
       },
-      close,
+      close: engine.close,
     };
   } catch (error) {
-    await close();
+    await engine.close();
     throw error;
   }
 };

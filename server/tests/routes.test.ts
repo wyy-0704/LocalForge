@@ -1,8 +1,10 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startServer } from '../src/index.js';
+import { ServiceStoppingError, taskManager } from '../src/context.js';
 
 type LocalServer = Awaited<ReturnType<typeof startServer>>;
 
@@ -41,7 +43,91 @@ describe('本地服务路由', () => {
   it('数据库和存储准备完成后响应健康检查', async () => {
     const res = await fetch(base + '/api/health');
     expect(res.status).toBe(200);
+    expect(res.headers.get('x-localforge-service')).toBe('LocalForge');
     expect(await res.json()).toEqual({ status: 'ok' });
+  });
+
+  it('健康检查支持 HEAD、本地跨域和预检请求', async () => {
+    const origin = 'http://localhost:5173';
+    const head = await fetch(base + '/api/health/?probe=1', { method: 'HEAD', headers: { origin } });
+    expect(head.status).toBe(200);
+    expect(head.headers.get('x-localforge-service')).toBe('LocalForge');
+    expect(head.headers.get('access-control-allow-origin')).toBe(origin);
+    expect(await head.text()).toBe('');
+    const options = await fetch(base + '/api/health', {
+      method: 'OPTIONS', headers: { origin, 'access-control-request-method': 'GET' },
+    });
+    expect(options.status).toBe(204);
+    expect(options.headers.get('access-control-allow-origin')).toBe(origin);
+  });
+
+  it('冷启动与关闭不初始化 PDF 队列，首次并发访问历史和转换时恢复中断任务', async () => {
+    const options = { port: 0, dataDir: join(directory, 'recovery') };
+    const old = await startServer(options);
+    const job = old.db.createTask({ module: 'pdf', filename: '中断.txt', status: 'running',
+      params: { operation: 'document', format: 'txt' } });
+    const upload = join(old.storage.uploads, 'pdf-document-' + randomUUID());
+    await writeFile(upload, 'unfinished');
+    await old.close();
+
+    const current = await startServer(options);
+    try {
+      const origin = baseUrl(current);
+      await fetch(origin + '/api/health');
+      expect(current.db.getTask(job.id)?.status).toBe('running');
+      expect(await readFile(upload, 'utf8')).toBe('unfinished');
+      const [history, detail] = await Promise.all([
+        fetch(origin + '/api/history/tasks'), fetch(origin + '/api/pdf/document/tasks/' + job.id),
+      ]);
+      expect(await history.json()).toMatchObject({ items: [{ id: job.id, status: 'failed' }] });
+      expect(await detail.json()).toMatchObject({ id: job.id, status: 'failed' });
+      await expect(readFile(upload)).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally {
+      await current.close();
+    }
+  });
+
+  it('并发首访共用初始化，关闭等待初始化完成并拒绝迟到的任务', async () => {
+    const target = await startServer({ port: 0, dataDir: join(directory, 'closing') });
+    let finish!: () => void;
+    const initializing = new Promise<void>(done => { finish = done; });
+    let stopped = 0;
+    class PendingManager {
+      initialize() { return initializing; }
+      async stop() {
+        expect(target.db.listTasks()).toEqual([]);
+        stopped++;
+      }
+    }
+    try {
+      const first = taskManager(target, PendingManager);
+      expect(taskManager(target, PendingManager)).toBe(first);
+      const closed = target.close();
+      expect(target.close()).toBe(closed);
+      await expect(taskManager(target, PendingManager)).rejects.toBeInstanceOf(ServiceStoppingError);
+      finish();
+      await closed;
+      expect(stopped).toBe(1);
+    } finally {
+      finish();
+      await target.close();
+    }
+  });
+
+  it('端口或数据锁冲突时释放已取得的另一项资源', async () => {
+    const isolated = join(directory, 'startup-conflict');
+    await expect(startServer({ port: Number(new URL(base).port), dataDir: isolated }))
+      .rejects.toMatchObject({ code: 'EADDRINUSE' });
+    const available = await startServer({ port: 0, dataDir: isolated });
+    const port = Number(new URL(baseUrl(available)).port);
+    await available.close();
+    await expect(startServer({ port, dataDir: instance.storage.root })).rejects.toThrow('另一个 LocalForge');
+    const retry = await startServer({ port, dataDir: isolated });
+    try {
+      expect((await fetch(baseUrl(retry) + '/api/health')).ok).toBe(true);
+    } finally {
+      await retry.close();
+    }
   });
 
   it.each(['image', 'pdf', 'media', 'history'])('%s 预留路由不返回模拟业务数据', async module => {

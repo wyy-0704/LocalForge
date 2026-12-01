@@ -276,3 +276,20 @@ it('单独取消排队任务，再取消运行中的任务并通过 SSE 通知�
   expect(service.db.getTask(id)).toMatchObject({ status: 'cancelled', outputPath: null, outputSize: null });
   expect((await fetch(uri + '/download')).ok).toBe(false);
 }, 15_000);
+
+it('服务关闭时取消转码和排队任务，SSE 与重启后的历史保留终态', async () => {
+  vi.spyOn(engine, 'detectEnvironment').mockResolvedValue({ available: true, message: '就绪' });
+  const transcode = vi.spyOn(engine, 'transcode').mockImplementation((_input, _output, _options, signal) =>
+    new Promise<void>((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    }));
+  const file = new Blob(['local media']);
+  const first = await (await submit(file)).json();
+  await vi.waitFor(() => expect(transcode).toHaveBeenCalledOnce());
+  const second = await (await submit(file)).json();
+  const events = await fetch(media('/tasks/' + first.id + '/events'), { signal: AbortSignal.timeout(10_000) });
+  await service.close();
+  expect((await readEvents(events)).at(-1)).toMatchObject({ id: first.id, status: 'cancelled' });
+  await openService();
+  for (const { id } of [first, second]) expect(service.db.getTask(id)?.status).toBe('cancelled');
+}, 15_000);

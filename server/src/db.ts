@@ -9,6 +9,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import initSqlJs, { type Database, type SqlValue } from 'sql.js';
+import { unpackedPath } from './runtime-path.js';
 import type { CreateTask, TaskFilter, TaskRecord, UpdateTask } from './contracts.js';
 
 const require = createRequire(import.meta.url);
@@ -103,7 +104,7 @@ export async function openTaskDatabase(databasePath: string): Promise<TaskDataba
   const release = await acquireWriter(filename);
   let db: Database | undefined;
   try {
-    engine ??= initSqlJs({ locateFile: file => require.resolve('sql.js/dist/' + file) });
+    engine ??= initSqlJs({ locateFile: file => unpackedPath(require.resolve('sql.js/dist/' + file)) });
     const SQL = await engine;
     const existing = existsSync(filename);
     db = existing ? new SQL.Database(readFileSync(filename)) : new SQL.Database();

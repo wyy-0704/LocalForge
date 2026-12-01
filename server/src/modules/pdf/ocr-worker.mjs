@@ -1,17 +1,17 @@
-import { parentPort, workerData } from 'node:worker_threads';
+import { input, listen, progress, respond } from './engine-port.mjs';
 import Tesseract from 'tesseract.js';
 
-const worker = await Tesseract.createWorker(workerData.language, Tesseract.OEM.LSTM_ONLY, {
-  langPath: workerData.modelDir,
+const worker = await Tesseract.createWorker(input.language, Tesseract.OEM.LSTM_ONLY, {
+  langPath: input.modelDir,
   cacheMethod: 'none',
   gzip: false,
   logger(event) {
-    if (event.status === 'recognizing text') workerData.progress.postMessage(event.progress);
+    if (event.status === 'recognizing text') progress(event.progress);
   },
   errorHandler(error) { throw new Error(String(error)); },
 });
 await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.AUTO, user_defined_dpi: '200' });
-parentPort.on('message', async ({ png, width, height }) => {
+listen(async ({ png, width, height }) => {
   const image = Buffer.from(png);
   // Use the actual PNG dimensions, including the renderer's cap on oversized pages.
   const sx = width / image.readUInt32BE(16);
@@ -24,6 +24,6 @@ parentPort.on('message', async ({ png, width, height }) => {
       baseline: baseline ? (baseline.y0 + baseline.y1) * sy / 2 : undefined, paragraphStart: index === 0,
     }))
   ));
-  parentPort.postMessage({ text: data.text, lines });
+  respond({ text: data.text, lines });
 });
-parentPort.postMessage('ready');
+respond('ready');

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { HealthResponse } from '@localforge/contracts'
 import { ChevronRight, HardDrive, Moon, PanelLeft, Sun } from 'lucide-react'
 import { useToast } from './components/Toast'
+import DesktopUpdates from './components/DesktopUpdates'
 import ImageStudio from './pages/ImageStudio'
 import PdfStudio from './pages/PdfStudio'
 import MediaStudio from './pages/MediaStudio'
@@ -109,7 +110,10 @@ export default function App() {
           })}
         </nav>
       </div>
-      <div className="sidebar-bottom"><LocalService /></div>
+      <div className="sidebar-bottom">
+        {window.localforgeDesktop && <DesktopUpdates bridge={window.localforgeDesktop} />}
+        <LocalService />
+      </div>
     </aside>
     <div className="main-column">
       <header className="topbar">

@@ -1,13 +1,12 @@
-import { parentPort, workerData } from 'node:worker_threads';
+import { input, listen, respond } from './engine-port.mjs';
 import { PDFiumModule } from '@hyzyla/pdfium';
 import sharp from 'sharp';
 import { readImages } from './pdfium-images.mjs';
 
-// The WASM instance belongs to this job. Terminating the thread interrupts even a
+// The WASM instance belongs to this job. Terminating the engine interrupts even a
 // synchronous native render and releases the document, including PDFium's font cache.
 const pdf = await PDFiumModule({});
 pdf._FPDF_InitLibraryWithConfig(null);
-const input = workerData;
 const inputPtr = allocate(input.length);
 pdf.HEAPU8.set(input, inputPtr);
 const document = pdf._FPDF_LoadMemDocument(inputPtr, input.length, 0);
@@ -18,7 +17,7 @@ if (!document) {
 }
 const pageCount = pdf._FPDF_GetPageCount(document);
 if (!pageCount) throw new Error('这个 PDF 没有页面。');
-parentPort.postMessage(pageCount);
+respond(pageCount);
 
 function allocate(size) {
   const ptr = pdf.wasmExports.malloc(size);
@@ -221,16 +220,16 @@ async function renderPng(page) {
   }
 }
 
-parentPort.on('message', async ({ action, index }) => {
+listen(async ({ action, index }) => {
   const page = pdf._FPDF_LoadPage(document, index);
   if (!page) throw new Error(`无法读取 PDF 的第 ${index + 1} 页。`);
   try {
     const geometry = pageGeometry(page);
-    if (action === 'text') parentPort.postMessage(readText(page, geometry));
-    else if (action === 'images') parentPort.postMessage(await readImages(pdf, page, geometry));
+    if (action === 'text') respond(readText(page, geometry));
+    else if (action === 'images') respond(await readImages(pdf, page, geometry));
     else if (action === 'render') {
       const png = await renderPng(page);
-      parentPort.postMessage({ png, width: geometry.width, height: geometry.height });
+      respond({ png, width: geometry.width, height: geometry.height });
     } else throw new Error('PDF 页面处理操作无效。');
   } finally {
     pdf._FPDF_ClosePage(page);

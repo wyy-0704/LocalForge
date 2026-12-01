@@ -1,5 +1,4 @@
-import { once } from 'node:events';
-import { Worker } from 'node:worker_threads';
+import { openEngine } from './engine.js';
 import { Document, ImageRun, Packer, Paragraph } from 'docx';
 import { paragraphsFromLayout, paragraphsFromText, type PageBox, type PageText, type TextParagraph } from './document-layout.js';
 import { parseRange, PdfInputError } from './operations.js';
@@ -93,24 +92,12 @@ export async function convertDocument(
   };
   report('reading', '正在读取 PDF');
 
-  const thread = new Worker(new URL('./pdfium-worker.mjs', import.meta.url), { workerData: input, execArgv: [] });
-  const stopped = new AbortController();
-  const lifetime = AbortSignal.any([signal, stopped.signal]);
-  thread.on('error', (error: Error) => stopped.abort(error));
-  thread.once('exit', () => stopped.abort(new Error('PDF 解析引擎已退出。')));
-  async function reply<T>(): Promise<T> {
-    try {
-      const [value] = await once(thread, 'message', { signal: lifetime });
-      return value;
-    } catch (error) {
-      lifetime.throwIfAborted();
-      throw error;
-    }
-  }
+  const engine = openEngine<number>(new URL('./pdfium-worker.mjs', import.meta.url), input, signal);
+  const lifetime = engine.signal;
 
   let ocr: Awaited<ReturnType<OcrSessionFactory>> | undefined;
   try {
-    const count = await reply<number>();
+    const count = await engine.ready;
     const indices = options.range ? parseRange(options.range, count) : Array.from({ length: count }, (_, i) => i);
     summary.totalPages = indices.length;
     const pages: ConvertedPage[] = [];
@@ -121,8 +108,7 @@ export async function convertDocument(
       if (options.mode !== 'ocr') {
         method = 'extract';
         report('extracting', '正在提取第 ' + currentPage + ' 页的文字层');
-        thread.postMessage({ action: 'text', index });
-        paragraphs = paragraphsFromLayout(await reply<PageText>());
+        paragraphs = paragraphsFromLayout(await engine.request<PageText>({ action: 'text', index }));
       }
 
       // Page numbers, stamps and scattered labels alone rarely describe a scanned page.
@@ -130,8 +116,7 @@ export async function convertDocument(
       if (options.mode === 'ocr' || sparse) {
         method = 'ocr';
         report('rendering', '正在渲染第 ' + currentPage + ' 页');
-        thread.postMessage({ action: 'render', index });
-        const rendered = await reply<PageBox & { png: Uint8Array }>();
+        const rendered = await engine.request<PageBox & { png: Uint8Array }>({ action: 'render', index });
         lifetime.throwIfAborted();
         ocr ??= await ocrFactory(options.language, modelsDir, signal, (stage, fraction) => {
           if (signal.aborted) return;
@@ -153,8 +138,7 @@ export async function convertDocument(
       let images: PageImage[] = [];
       if (options.format === 'docx') {
         lifetime.throwIfAborted();
-        thread.postMessage({ action: 'images', index });
-        images = await reply<PageImage[]>();
+        images = await engine.request<PageImage[]>({ action: 'images', index });
       }
       pages.push({ paragraphs, images });
       report(method === 'ocr' ? 'recognizing' : 'extracting', '已处理第 ' + currentPage + ' 页');
@@ -167,6 +151,6 @@ export async function convertDocument(
     lifetime.throwIfAborted();
     return { bytes, summary };
   } finally {
-    await Promise.all([thread.terminate(), ocr?.close()]);
+    await Promise.all([engine.close(), ocr?.close()]);
   }
 }

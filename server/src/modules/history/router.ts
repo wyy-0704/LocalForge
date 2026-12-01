@@ -3,6 +3,7 @@ import { pipeline } from 'node:stream/promises';
 import { Router, type ErrorRequestHandler } from 'express';
 import type { Services } from '../../context.js';
 import type { ApiError, TaskFilter } from '../../contracts.js';
+import { recoverPdfDocuments } from '../pdf/document-recovery.js';
 import { clearCache, getCacheStats, openOutput } from './files.js';
 import { deleteRecord, getRecord, hasActiveTasks, HistoryError, listRecords, withHistoryWrite } from './records.js';
 
@@ -23,8 +24,9 @@ function positiveInteger(value: unknown, fallback: number, max: number) {
   return Number(value);
 }
 
-router.use((_req, res, next) => {
+router.use(async (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
+  await recoverPdfDocuments(res.locals.services);
   next();
 });
 

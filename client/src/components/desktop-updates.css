@@ -1,0 +1,55 @@
+.desktop-update-entry {
+  display: flex; align-items: center; gap: 11px; width: 100%; margin: 0 0 14px; padding: 0;
+  border: 0; border-radius: 8px; color: var(--secondary); background: transparent; text-align: left;
+}
+.desktop-update-entry:hover { background: var(--faint); color: var(--text); }
+.desktop-update-entry-icon, .desktop-update-icon {
+  display: grid; place-items: center; flex-shrink: 0; border-radius: 9px;
+}
+.desktop-update-entry-icon { position: relative; width: 36px; height: 36px; background: var(--faint); }
+.desktop-update-entry-icon i { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.desktop-update-entry-label { display: grid; gap: 4px; }
+.desktop-update-entry-label strong { color: var(--text); font-size: 12px; font-weight: 630; }
+.desktop-update-entry-label > span { color: var(--muted); font-size: 11px; }
+.desktop-update-dialog {
+  width: min(440px, calc(100% - 28px)); max-height: calc(100dvh - 40px); overflow: auto;
+  margin: auto; padding: clamp(18px, 3.5vw, 26px); border: 1px solid var(--line); border-radius: 16px;
+  color: var(--text); background: var(--panel); box-shadow: 0 16px 65px #10201930;
+}
+.desktop-update-dialog::backdrop { background: #12201970; }
+.desktop-update-heading { display: flex; align-items: flex-start; gap: 12px; }
+.desktop-update-icon { width: 40px; height: 40px; color: var(--accent); background: var(--active); }
+.desktop-update-heading h2 { margin: 0; font-size: 19px; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; }
+.desktop-update-heading p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.desktop-update-close {
+  display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; margin-left: auto; padding: 0;
+  background: transparent; border: 0; border-radius: 6px; color: var(--secondary);
+}
+.desktop-update-close:hover { background: var(--faint); }
+.desktop-update-notes { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 17px; }
+.desktop-update-notes h3 { margin: 0; font-size: 13px; font-weight: 650; }
+.desktop-update-notes p, .desktop-update-detail, .desktop-update-error {
+  margin: 8px 0 0; font-size: 13px; color: var(--secondary); line-height: 1.7; overflow-wrap: anywhere;
+}
+.desktop-update-notes p { max-height: 31vh; overflow: auto; white-space: pre-wrap; }
+.desktop-update-progress, .desktop-update-detail, .desktop-update-error { margin-top: 17px; }
+.desktop-update-progress label { display: flex; justify-content: space-between; font-size: 12px; color: var(--secondary); }
+.desktop-update-progress progress { width: 100%; height: 8px; margin-top: 7px; accent-color: var(--accent); }
+.desktop-update-error { color: #994338; }
+:root[data-theme="dark"] .desktop-update-error { color: #efac9f; }
+.desktop-update-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+.desktop-update-actions button {
+  padding: 8px 14px; min-height: 36px; border: 1px solid var(--line); border-radius: 8px;
+  color: var(--text); background: var(--panel); font-size: 13px; font-weight: 560;
+}
+.desktop-update-actions button:hover { background: var(--faint); }
+.desktop-update-actions .du-primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+.desktop-update-actions .du-primary:hover { background: var(--accent); filter: brightness(.95); }
+@media (max-width: 680px) {
+  .desktop-update-entry { justify-content: center; margin-bottom: 9px; }
+  .desktop-update-entry-label { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .du-spin { animation: du-spin 1.1s linear infinite; }
+  @keyframes du-spin { to { transform: rotate(360deg); } }
+}
